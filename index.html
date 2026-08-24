@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ℛ𝒶𝓃𝒶𝓈𝒾𝓃 | ديكورات منزلية</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=Tajawal:wght@300;400;500;700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<style>
+  :root{
+    --blush:#f8e9ec;
+    --rose:#b9536f;
+    --rose-deep:#8f3a52;
+    --plum:#2c1b22;
+    --cream:#fffaf8;
+    --gold:#c9a15a;
+    --line:rgba(44,27,34,0.12);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--cream);
+    color:var(--plum);
+    font-family:'Tajawal',sans-serif;
+    line-height:1.6;
+    overflow-x:hidden;
+  }
+  a{color:inherit;text-decoration:none;}
+
+  header{
+    position:sticky;top:0;z-index:50;
+    background:rgba(255,250,248,0.9);
+    backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line);
+    padding:18px 6vw;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .brand{
+    font-family:'Aref Ruqaa',serif;
+    font-size:clamp(28px,4vw,42px);
+    color:var(--rose-deep);
+    letter-spacing:1px;
+  }
+
+  .hero{
+    position:relative;
+    padding:90px 6vw 70px;
+    text-align:center;
+    background:
+      radial-gradient(circle at 15% 20%, var(--blush) 0%, transparent 45%),
+      radial-gradient(circle at 85% 30%, var(--blush) 0%, transparent 50%),
+      var(--cream);
+    overflow:hidden;
+  }
+  .hero::before{
+    content:"";
+    position:absolute;
+    inset:0;
+    background-image: linear-gradient(var(--line) 1px, transparent 1px);
+    background-size: 100% 48px;
+    opacity:0.25;
+    pointer-events:none;
+  }
+  .hero h1{
+    font-family:'Aref Ruqaa',serif;
+    font-size:clamp(34px,6vw,60px);
+    color:var(--rose-deep);
+    position:relative;
+    margin-bottom:14px;
+  }
+  .hero p{
+    font-size:clamp(15px,2vw,18px);
+    color:#6b4b56;
+    max-width:520px;
+    margin:0 auto;
+    position:relative;
+  }
+  .hero .rule{
+    width:70px;height:3px;background:var(--gold);
+    margin:26px auto 0;border-radius:2px;
+    position:relative;
+  }
+  .shipping-line{
+    text-align:center; font-size:13px; color:var(--rose-deep);
+    padding:14px 6vw 0;
+  }
+  .shipping-line span{ background:var(--blush); padding:6px 16px; border-radius:999px; }
+
+  .gallery-wrap{ padding:50px 6vw 100px; }
+  .gallery{
+    display:flex;
+    flex-direction:column;
+    gap:56px;
+    max-width:520px;
+    margin:0 auto;
+  }
+  .card{
+    background:var(--blush);
+    border-radius:22px;
+    overflow:hidden;
+    position:relative;
+    box-shadow:0 8px 28px rgba(139,58,82,0.1);
+    transition:transform .35s ease, box-shadow .35s ease;
+  }
+  .card:hover{ transform:translateY(-4px); box-shadow:0 18px 38px rgba(139,58,82,0.16); }
+  .card .imgbox{
+    aspect-ratio:1/1;
+    background:#f1d9dd;
+    display:flex;align-items:center;justify-content:center;
+    overflow:hidden;
+    cursor:zoom-in;
+  }
+  .card img{ width:100%; height:100%; object-fit:contain; display:block; background:#f1d9dd; }
+  .card .placeholder{ color:#c98da0; font-size:14px; }
+  .card .dots{ position:absolute; bottom:12px; left:50%; transform:translateX(-50%); display:flex; gap:6px; z-index:2; }
+  .card .dots span{ width:6px;height:6px;border-radius:50%; background:rgba(255,255,255,0.55); }
+  .card .dots span.on{ background:#fff; }
+  .card .arrow{
+    position:absolute; top:50%; transform:translateY(-50%);
+    width:34px;height:34px;border-radius:50%; background:rgba(255,255,255,0.75);
+    display:flex;align-items:center;justify-content:center; font-size:17px; color:var(--rose-deep);
+    z-index:2; cursor:pointer;
+  }
+  .card .arrow.prev{ right:10px; }
+  .card .arrow.next{ left:10px; }
+  .card .info{
+    padding:20px 22px 24px;
+    display:flex;align-items:center;justify-content:space-between;
+    border-top:1px solid rgba(139,58,82,0.1);
+  }
+  .card .name{ font-weight:700; font-size:17px; color:var(--plum); }
+  .card .price{
+    font-family:'Aref Ruqaa',serif;
+    font-size:22px;
+    color:var(--rose-deep);
+    background:var(--cream);
+    padding:3px 14px;
+    border-radius:999px;
+    border:1px solid var(--gold);
+  }
+  .empty-msg{
+    text-align:center;
+    color:#a97e8c;
+    padding:60px 0;
+    font-size:15px;
+  }
+
+  /* ===== Lightbox ===== */
+  .lightbox{
+    position:fixed; inset:0; z-index:200;
+    background:rgba(44,27,34,0.92);
+    display:none; align-items:center; justify-content:center;
+    padding:24px;
+  }
+  .lightbox.open{ display:flex; }
+  .lightbox img{
+    max-width:100%; max-height:88vh;
+    border-radius:14px;
+    box-shadow:0 20px 50px rgba(0,0,0,0.4);
+  }
+  .lightbox .close{
+    position:absolute; top:18px; left:18px;
+    width:42px; height:42px; border-radius:50%;
+    background:rgba(255,255,255,0.15);
+    color:#fff; font-size:22px; line-height:42px; text-align:center;
+    cursor:pointer;
+  }
+
+  footer{
+    background:var(--rose-deep);
+    color:#fbe9ee;
+    text-align:center;
+    padding:34px 6vw 30px;
+    font-size:14px;
+  }
+  footer .fbrand{ font-family:'Aref Ruqaa',serif; font-size:22px; margin-bottom:8px; color:#fff; }
+  footer .contact{ opacity:0.85; margin-top:6px; direction:ltr; display:inline-block; }
+  footer .admin-link{
+    display:block;margin-top:16px;font-size:12px;opacity:0.55;
+  }
+
+  .wa-float{
+    position:fixed;
+    bottom:22px; left:22px;
+    width:52px;height:52px;
+    background:#25D366;
+    border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 6px 18px rgba(0,0,0,0.25);
+    z-index:100;
+    transition:transform .25s ease;
+  }
+  .wa-float:hover{ transform:scale(1.08); }
+  .wa-float svg{ width:26px; height:26px; }
+
+  @media (max-width:480px){
+    .gallery{gap:38px;}
+    .card .name{font-size:15px;}
+    .card .price{font-size:18px;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">ℛ𝒶𝓃𝒶𝓈𝒾𝓃</div>
+</header>
+
+<section class="hero">
+  <h1>لمسة أناقة لبيتك</h1>
+  <p>ديكورات منزلية مختارة بعناية لتضفي الدفء والجمال على كل ركن</p>
+  <div class="rule"></div>
+</section>
+
+<div class="shipping-line"><span>🚚 توصيل خلال 24 إلى 48 ساعة</span></div>
+
+<section class="gallery-wrap">
+  <div class="gallery" id="gallery">
+    <div class="empty-msg">جاري تحميل المنتجات...</div>
+  </div>
+</section>
+
+<footer>
+  <div class="fbrand">ℛ𝒶𝓃𝒶𝓈𝒾𝓃</div>
+  <div>ديكورات للبيوت</div>
+  <div class="contact">📞 0720187227 &nbsp;|&nbsp; ssinrana0@gmail.com</div>
+  <a href="admin.html" class="admin-link">لوحة التحكم</a>
+</footer>
+
+<div class="lightbox" id="lightbox">
+  <div class="close" onclick="closeLightbox()">✕</div>
+  <img id="lightbox-img" src="" alt="">
+</div>
+
+<a class="wa-float" href="https://wa.me/212720187227?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%20%D8%A8%D9%83%D9%85%20%F0%9F%8C%B8%20%D8%A7%D9%83%D8%AA%D8%B4%D9%81%D8%AA%20%D9%85%D9%86%D8%AA%D8%AC%D8%A7%D8%AA%D9%83%D9%85%20%D9%81%D9%8A%20%E2%84%9B%CE%B1%F0%9D%93%83%CE%B1%F0%9D%93%88%CE%B9%F0%9D%93%83%20%D9%88%D8%A3%D8%AD%D8%A8%D8%A8%D8%AA%20%D8%A3%D8%B3%D8%AA%D9%81%D8%B3%D8%B1%20%D8%B9%D9%86%20%D8%A3%D8%AD%D8%AF%20%D8%A7%D9%84%D9%82%D8%B7%D8%B9%20%D8%A7%D9%84%D9%85%D8%B9%D8%B1%D9%88%D8%B6%D8%A9%20%E2%9C%A8" target="_blank" rel="noopener" aria-label="تواصل عبر واتساب">
+  <svg viewBox="0 0 32 32" fill="white"><path d="M16 0C7.163 0 0 7.163 0 16c0 2.82.738 5.47 2.03 7.77L0 32l8.44-2.01A15.9 15.9 0 0 0 16 32c8.837 0 16-7.163 16-16S24.837 0 16 0zm0 29.2c-2.53 0-4.9-.7-6.93-1.92l-.5-.3-5.01 1.19 1.21-4.88-.33-.5A13.14 13.14 0 0 1 2.8 16C2.8 8.7 8.7 2.8 16 2.8S29.2 8.7 29.2 16 23.3 29.2 16 29.2zm7.2-9.86c-.39-.2-2.32-1.14-2.68-1.27-.36-.13-.62-.2-.88.2-.26.39-1.01 1.27-1.24 1.53-.23.26-.46.29-.85.1-.39-.2-1.63-.6-3.11-1.92-1.15-1.02-1.92-2.29-2.15-2.68-.23-.39-.02-.6.17-.79.18-.18.39-.46.59-.7.2-.23.26-.39.39-.65.13-.26.07-.49-.03-.68-.1-.2-.88-2.13-1.21-2.92-.32-.77-.64-.66-.88-.67-.23-.01-.49-.01-.75-.01-.26 0-.68.1-1.04.49-.36.39-1.36 1.33-1.36 3.24s1.39 3.76 1.58 4.02c.2.26 2.74 4.18 6.64 5.86.93.4 1.65.64 2.22.82.93.3 1.78.25 2.45.15.75-.11 2.32-.95 2.65-1.87.33-.92.33-1.71.23-1.87-.1-.16-.36-.26-.75-.46z"/></svg>
+</a>
+
+<script>
+  const firebaseConfig = {
+    apiKey: "AIzaSyA-4n4iV2_Gx3FvdSeI9ylDcIDS_-E5los",
+    authDomain: "ranasin.firebaseapp.com",
+    projectId: "ranasin",
+    storageBucket: "ranasin.firebasestorage.app",
+    messagingSenderId: "86337997894",
+    appId: "1:86337997894:web:9edd6462c5ff1fb57c0e47"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.firestore();
+
+  const gallery = document.getElementById('gallery');
+
+  db.collection('products').orderBy('createdAt', 'desc').onSnapshot(snapshot => {
+    if (snapshot.empty) {
+      gallery.innerHTML = '<div class="empty-msg">سيتم عرض المنتجات هنا قريبًا</div>';
+      return;
+    }
+    gallery.innerHTML = '';
+    snapshot.forEach(doc => {
+      const p = doc.data();
+      const images = (p.images && p.images.length) ? p.images : (p.image ? [p.image] : []);
+      const card = document.createElement('div');
+      card.className = 'card';
+
+      let imgHtml = images.length
+        ? `<img src="${images[0]}" alt="${p.name}">`
+        : '<span class="placeholder">لا توجد صورة</span>';
+      let dotsHtml = '';
+      let arrowsHtml = '';
+      if (images.length > 1) {
+        dotsHtml = `<div class="dots">${images.map((_, i) => `<span class="${i === 0 ? 'on' : ''}"></span>`).join('')}</div>`;
+        arrowsHtml = `<div class="arrow prev">‹</div><div class="arrow next">›</div>`;
+      }
+
+      card.innerHTML = `
+        <div class="imgbox">
+          ${imgHtml}
+          ${dotsHtml}${arrowsHtml}
+        </div>
+        <div class="info">
+          <span class="name">${p.name}</span>
+          <span class="price">${p.price} درهم</span>
+        </div>`;
+
+      if (images.length) {
+        let idx = 0;
+        const imgEl = card.querySelector('.imgbox img');
+        const dots = card.querySelectorAll('.dots span');
+        function show(i){
+          idx = (i + images.length) % images.length;
+          imgEl.src = images[idx];
+          dots.forEach((d, j) => d.classList.toggle('on', j === idx));
+        }
+        const prevBtn = card.querySelector('.arrow.prev');
+        const nextBtn = card.querySelector('.arrow.next');
+        if (prevBtn) prevBtn.addEventListener('click', e => { e.stopPropagation(); show(idx - 1); });
+        if (nextBtn) nextBtn.addEventListener('click', e => { e.stopPropagation(); show(idx + 1); });
+        card.querySelector('.imgbox').addEventListener('click', e => {
+          if (e.target.closest('.arrow')) return;
+          openLightbox(images[idx]);
+        });
+      }
+      gallery.appendChild(card);
+    });
+  }, err => {
+    gallery.innerHTML = '<div class="empty-msg">تعذر تحميل المنتجات، تحققي من الاتصال</div>';
+    console.error(err);
+  });
+
+  function openLightbox(src){
+    document.getElementById('lightbox-img').src = src;
+    document.getElementById('lightbox').classList.add('open');
+  }
+  function closeLightbox(){
+    document.getElementById('lightbox').classList.remove('open');
+  }
+  document.getElementById('lightbox').addEventListener('click', e => {
+    if (e.target.id === 'lightbox') closeLightbox();
+  });
+</script>
+
+</body>
+</html>

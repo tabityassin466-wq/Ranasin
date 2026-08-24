@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>لوحة التحكم | ℛ𝒶𝓃𝒶𝓈𝒾𝓃</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<style>
+  :root{
+    --blush:#f8e9ec; --rose:#b9536f; --rose-deep:#8f3a52;
+    --plum:#2c1b22; --cream:#fffaf8; --gold:#c9a15a; --line:rgba(44,27,34,0.12);
+    --danger:#c0435a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    background:var(--cream); color:var(--plum);
+    font-family:'Tajawal',sans-serif; min-height:100vh;
+  }
+  #lock{
+    min-height:100vh; display:flex; align-items:center; justify-content:center;
+    background:radial-gradient(circle at 50% 20%, var(--blush) 0%, var(--cream) 60%);
+    padding:20px;
+  }
+  .lock-box{
+    background:#fff; border:1px solid var(--line); border-radius:18px;
+    padding:40px 34px; width:100%; max-width:340px; text-align:center;
+    box-shadow:0 10px 30px rgba(139,58,82,0.1);
+  }
+  .lock-box .brand{ font-family:'Aref Ruqaa',serif; font-size:30px; color:var(--rose-deep); margin-bottom:6px; }
+  .lock-box p{ color:#8a6672; font-size:13px; margin-bottom:20px; }
+  .lock-box input{
+    width:100%; padding:12px 14px; border-radius:10px; border:1px solid var(--line);
+    font-family:'Tajawal',sans-serif; font-size:15px; margin-bottom:12px; text-align:center;
+  }
+  .lock-box button, .btn{
+    width:100%; padding:12px 14px; border:none; border-radius:10px;
+    background:var(--rose-deep); color:#fff; font-family:'Tajawal',sans-serif;
+    font-weight:700; font-size:15px; cursor:pointer; transition:background .2s;
+  }
+  .lock-box button:hover, .btn:hover{ background:var(--rose); }
+  .btn:disabled{ opacity:0.6; cursor:default; }
+  .err{ color:var(--danger); font-size:13px; margin-top:10px; display:none; }
+
+  #dash{ display:none; }
+  header{
+    padding:18px 6vw; border-bottom:1px solid var(--line);
+    display:flex; align-items:center; justify-content:space-between;
+    background:#fff; position:sticky; top:0; z-index:10;
+  }
+  header .brand{ font-family:'Aref Ruqaa',serif; font-size:26px; color:var(--rose-deep); }
+  header a{ color:var(--rose-deep); font-size:13px; text-decoration:underline; }
+
+  main{ max-width:900px; margin:0 auto; padding:36px 6vw 80px; }
+
+  .panel{
+    background:#fff; border:1px solid var(--line); border-radius:16px;
+    padding:26px; margin-bottom:34px; box-shadow:0 4px 18px rgba(139,58,82,0.06);
+  }
+  .panel h2{ font-size:18px; margin-bottom:18px; color:var(--rose-deep); }
+  .row{ display:flex; gap:14px; flex-wrap:wrap; margin-bottom:14px; }
+  .field{ flex:1; min-width:180px; display:flex; flex-direction:column; gap:6px; }
+  .field label{ font-size:12px; color:#8a6672; }
+  .field input{
+    padding:11px 13px; border-radius:10px; border:1px solid var(--line);
+    font-family:'Tajawal',sans-serif; font-size:14px;
+  }
+  .previews{ display:flex; gap:10px; flex-wrap:wrap; }
+  .imgpreview{
+    width:90px;height:90px;border-radius:10px;background:var(--blush);
+    display:flex;align-items:center;justify-content:center;overflow:hidden;
+    font-size:11px;color:#c98da0;flex-shrink:0;
+  }
+  .imgpreview img{ width:100%;height:100%;object-fit:cover; }
+
+  .list{ display:flex; flex-direction:column; gap:12px; }
+  .item{
+    display:flex; align-items:center; gap:14px; padding:12px;
+    border:1px solid var(--line); border-radius:12px; background:var(--cream);
+  }
+  .item .thumb{
+    width:60px;height:60px;border-radius:8px;background:var(--blush);
+    overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center;
+    font-size:10px;color:#c98da0;
+  }
+  .item .thumb img{ width:100%; height:100%; object-fit:cover; }
+  .item .meta{ flex:1; }
+  .item .meta .n{ font-weight:700; font-size:14px; }
+  .item .meta .p{ color:var(--rose-deep); font-size:13px; }
+  .item .del{
+    background:none; border:1px solid var(--danger); color:var(--danger);
+    padding:8px 14px; border-radius:8px; font-size:12px; cursor:pointer; font-family:'Tajawal',sans-serif;
+  }
+  .item .del:hover{ background:var(--danger); color:#fff; }
+  .empty{ color:#a97e8c; font-size:13px; text-align:center; padding:20px 0; }
+  .saved{ font-size:12px; color:#4a8a5e; margin-top:8px; display:none; }
+</style>
+</head>
+<body>
+
+<div id="lock">
+  <div class="lock-box">
+    <div class="brand">ℛ𝒶𝓃𝒶𝓈𝒾𝓃</div>
+    <p>لوحة التحكم — أدخل كلمة المرور</p>
+    <input type="password" id="pw" placeholder="كلمة المرور">
+    <button onclick="tryLogin()">دخول</button>
+    <div class="err" id="err">كلمة المرور غير صحيحة</div>
+  </div>
+</div>
+
+<div id="dash">
+  <header>
+    <div class="brand">لوحة التحكم</div>
+    <a href="index.html">عرض الموقع ↗</a>
+  </header>
+  <main>
+    <div class="panel">
+      <h2>إضافة منتج جديد</h2>
+      <div class="row">
+        <div class="field">
+          <label>اسم المنتج</label>
+          <input type="text" id="pname" placeholder="مثال: مزهرية سيراميك">
+        </div>
+        <div class="field">
+          <label>الثمن (درهم)</label>
+          <input type="number" id="pprice" placeholder="مثال: 150">
+        </div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label>صور المنتج (يمكن اختيار أكثر من صورة، حتى 4)</label>
+          <input type="file" id="pimage" accept="image/*" multiple>
+        </div>
+      </div>
+      <div class="row"><div class="previews" id="preview"></div></div>
+      <button class="btn" id="addBtn" onclick="addProduct()">إضافة المنتج</button>
+      <div class="saved" id="saved">تمت الإضافة ✓</div>
+    </div>
+
+    <div class="panel">
+      <h2>المنتجات الحالية</h2>
+      <div class="list" id="list"><div class="empty">جاري التحميل...</div></div>
+    </div>
+  </main>
+</div>
+
+<script>
+const PASSWORD = "ranasin2026"; // يمكنك تغيير كلمة المرور من هنا
+
+const firebaseConfig = {
+  apiKey: "AIzaSyA-4n4iV2_Gx3FvdSeI9ylDcIDS_-E5los",
+  authDomain: "ranasin.firebaseapp.com",
+  projectId: "ranasin",
+  storageBucket: "ranasin.firebasestorage.app",
+  messagingSenderId: "86337997894",
+  appId: "1:86337997894:web:9edd6462c5ff1fb57c0e47"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+function tryLogin(){
+  const val = document.getElementById('pw').value;
+  if(val === PASSWORD){
+    document.getElementById('lock').style.display = 'none';
+    document.getElementById('dash').style.display = 'block';
+    sessionStorage.setItem('ranasin_admin','1');
+    listenProducts();
+  } else {
+    document.getElementById('err').style.display = 'block';
+  }
+}
+if(sessionStorage.getItem('ranasin_admin') === '1'){
+  document.getElementById('lock').style.display = 'none';
+  document.getElementById('dash').style.display = 'block';
+  listenProducts();
+}
+
+// ضغط الصورة قبل التخزين حتى تبقى خفيفة وسريعة التحميل
+function compressImage(file, maxSize = 1100, quality = 0.85){
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        let { width, height } = img;
+        if(width > height && width > maxSize){
+          height = height * (maxSize / width); width = maxSize;
+        } else if(height > maxSize){
+          width = width * (maxSize / height); height = maxSize;
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width; canvas.height = height;
+        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = reject;
+      img.src = e.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+let currentImages = [];
+
+document.getElementById('pimage').addEventListener('change', async function(e){
+  const files = Array.from(e.target.files).slice(0, 4);
+  const preview = document.getElementById('preview');
+  preview.innerHTML = '';
+  currentImages = [];
+  for(const file of files){
+    const dataUrl = await compressImage(file);
+    currentImages.push(dataUrl);
+    const div = document.createElement('div');
+    div.className = 'imgpreview';
+    div.innerHTML = `<img src="${dataUrl}">`;
+    preview.appendChild(div);
+  }
+});
+
+async function addProduct(){
+  const name = document.getElementById('pname').value.trim();
+  const price = document.getElementById('pprice').value.trim();
+  const addBtn = document.getElementById('addBtn');
+
+  if(!name || !price){
+    alert('من فضلك أدخل اسم المنتج والثمن');
+    return;
+  }
+
+  addBtn.disabled = true;
+  addBtn.textContent = 'جاري الإضافة...';
+
+  try{
+    await db.collection('products').add({
+      name, price,
+      images: currentImages,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    document.getElementById('pname').value = '';
+    document.getElementById('pprice').value = '';
+    document.getElementById('pimage').value = '';
+    document.getElementById('preview').innerHTML = '';
+    currentImages = [];
+    const saved = document.getElementById('saved');
+    saved.style.display = 'block';
+    setTimeout(()=> saved.style.display='none', 1800);
+  }catch(err){
+    alert('حدث خطأ أثناء الإضافة، تحققي من الاتصال');
+    console.error(err);
+  }finally{
+    addBtn.disabled = false;
+    addBtn.textContent = 'إضافة المنتج';
+  }
+}
+
+async function deleteProduct(id){
+  if(!confirm('هل تريدين حذف هذا المنتج؟')) return;
+  await db.collection('products').doc(id).delete();
+}
+
+function listenProducts(){
+  db.collection('products').orderBy('createdAt', 'desc').onSnapshot(snapshot => {
+    const list = document.getElementById('list');
+    if(snapshot.empty){
+      list.innerHTML = '<div class="empty">لا توجد منتجات بعد</div>';
+      return;
+    }
+    list.innerHTML = '';
+    snapshot.forEach(doc => {
+      const p = doc.data();
+      const thumb = (p.images && p.images[0]) || p.image || '';
+      const div = document.createElement('div');
+      div.className = 'item';
+      div.innerHTML = `
+        <div class="thumb">${thumb ? `<img src="${thumb}">` : 'لا صورة'}</div>
+        <div class="meta">
+          <div class="n">${p.name}</div>
+          <div class="p">${p.price} درهم</div>
+        </div>
+        <button class="del" onclick="deleteProduct('${doc.id}')">حذف</button>
+      `;
+      list.appendChild(div);
+    });
+  }, err => console.error(err));
+}
+</script>
+
+</body>
+</html>
