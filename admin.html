@@ -96,6 +96,34 @@
   .item .del:hover{ background:var(--danger); color:#fff; }
   .empty{ color:#a97e8c; font-size:13px; text-align:center; padding:20px 0; }
   .saved{ font-size:12px; color:#4a8a5e; margin-top:8px; display:none; }
+
+  /* ===== Cropper modal ===== */
+  .crop-overlay{
+    position:fixed; inset:0; z-index:300; background:rgba(20,10,14,0.9);
+    display:none; align-items:center; justify-content:center; flex-direction:column;
+    padding:24px; gap:18px;
+  }
+  .crop-overlay.open{ display:flex; }
+  .crop-viewport{
+    width:280px; height:280px; border-radius:16px; overflow:hidden;
+    position:relative; background:#111; touch-action:none;
+    box-shadow:0 0 0 3px rgba(255,255,255,0.25);
+  }
+  .crop-viewport img{
+    position:absolute; top:50%; left:50%; max-width:none; max-height:none;
+    user-select:none; -webkit-user-drag:none; cursor:grab;
+  }
+  .crop-controls{ display:flex; align-items:center; gap:10px; width:280px; }
+  .crop-controls input[type=range]{ flex:1; }
+  .crop-controls span{ color:#fff; font-size:16px; }
+  .crop-hint{ color:rgba(255,255,255,0.6); font-size:12px; text-align:center; }
+  .crop-buttons{ display:flex; gap:12px; width:280px; }
+  .crop-buttons button{
+    flex:1; padding:11px; border-radius:10px; border:none;
+    font-family:'Tajawal',sans-serif; font-weight:700; font-size:14px; cursor:pointer;
+  }
+  .crop-buttons .confirm{ background:var(--rose-deep); color:#fff; }
+  .crop-buttons .skip{ background:rgba(255,255,255,0.15); color:#fff; }
 </style>
 </head>
 <body>
@@ -116,6 +144,18 @@
     <a href="index.html">عرض الموقع ↗</a>
   </header>
   <main>
+    <div class="panel">
+      <h2>صور الشريط العلوي (المعرض المتحرك)</h2>
+      <div class="row">
+        <div class="field">
+          <label>أضيفي صورًا تظهر متحركة أعلى الصفحة (يمكن اختيار أكثر من صورة)</label>
+          <input type="file" id="heroImage" accept="image/*" multiple>
+        </div>
+      </div>
+      <div class="row"><div class="previews" id="heroPreview"></div></div>
+      <div class="row"><div class="list" id="heroList"></div></div>
+    </div>
+
     <div class="panel">
       <h2>إضافة منتج جديد</h2>
       <div class="row">
@@ -144,6 +184,21 @@
       <div class="list" id="list"><div class="empty">جاري التحميل...</div></div>
     </div>
   </main>
+</div>
+
+<div class="crop-overlay" id="cropOverlay">
+  <div class="crop-viewport" id="cropViewport">
+    <img id="cropImg" src="" alt="">
+  </div>
+  <div class="crop-controls">
+    <span>🔍</span>
+    <input type="range" id="cropZoom" min="1" max="3" step="0.01" value="1">
+  </div>
+  <div class="crop-hint">حرّكي الصورة واضبطي التكبير لاختيار الجزء الذي تريدينه</div>
+  <div class="crop-buttons">
+    <button class="skip" onclick="skipCrop()">تخطي هذه الصورة</button>
+    <button class="confirm" onclick="confirmCrop()">تأكيد</button>
+  </div>
 </div>
 
 <script>
@@ -177,48 +232,174 @@ if(sessionStorage.getItem('ranasin_admin') === '1'){
   listenProducts();
 }
 
-// ضغط الصورة قبل التخزين حتى تبقى خفيفة وسريعة التحميل
-function compressImage(file, maxSize = 1100, quality = 0.85){
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = e => {
-      const img = new Image();
-      img.onload = () => {
-        let { width, height } = img;
-        if(width > height && width > maxSize){
-          height = height * (maxSize / width); width = maxSize;
-        } else if(height > maxSize){
-          width = width * (maxSize / height); height = maxSize;
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = width; canvas.height = height;
-        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', quality));
-      };
-      img.onerror = reject;
-      img.src = e.target.result;
+let currentImages = [];
+let cropQueue = [];
+let cropIndex = 0;
+let cropMode = 'product'; // 'product' or 'hero'
+const VS = 280; // crop viewport size in css px
+const OUT = 900; // output square size in px
+const OUT_HERO = 900; // hero banner output size
+let natW = 0, natH = 0, baseScale = 1, zoom = 1, offsetX = 0, offsetY = 0;
+let dragging = false, dragStartX = 0, dragStartY = 0, startOffX = 0, startOffY = 0;
+
+document.getElementById('pimage').addEventListener('change', function(e){
+  cropMode = 'product';
+  cropQueue = Array.from(e.target.files).slice(0, 4);
+  cropIndex = 0;
+  currentImages = [];
+  document.getElementById('preview').innerHTML = '';
+  if(cropQueue.length) startCrop();
+});
+
+document.getElementById('heroImage').addEventListener('change', function(e){
+  cropMode = 'hero';
+  cropQueue = Array.from(e.target.files);
+  cropIndex = 0;
+  if(cropQueue.length) startCrop();
+});
+
+function startCrop(){
+  const file = cropQueue[cropIndex];
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = document.getElementById('cropImg');
+    img.onload = () => {
+      natW = img.naturalWidth; natH = img.naturalHeight;
+      baseScale = Math.max(VS / natW, VS / natH);
+      zoom = 1; offsetX = 0; offsetY = 0;
+      document.getElementById('cropZoom').value = 1;
+      renderCrop();
+      document.getElementById('cropOverlay').classList.add('open');
     };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
 }
 
-let currentImages = [];
+function renderCrop(){
+  const img = document.getElementById('cropImg');
+  const totalScale = baseScale * zoom;
+  const dispW = natW * totalScale, dispH = natH * totalScale;
+  const maxOffX = Math.max(0, (dispW - VS) / 2);
+  const maxOffY = Math.max(0, (dispH - VS) / 2);
+  offsetX = Math.max(-maxOffX, Math.min(maxOffX, offsetX));
+  offsetY = Math.max(-maxOffY, Math.min(maxOffY, offsetY));
+  img.style.width = natW + 'px';
+  img.style.height = natH + 'px';
+  img.style.transform = `translate(-50%, -50%) translate(${offsetX}px, ${offsetY}px) scale(${totalScale})`;
+}
 
-document.getElementById('pimage').addEventListener('change', async function(e){
-  const files = Array.from(e.target.files).slice(0, 4);
-  const preview = document.getElementById('preview');
-  preview.innerHTML = '';
-  currentImages = [];
-  for(const file of files){
-    const dataUrl = await compressImage(file);
+document.getElementById('cropZoom').addEventListener('input', function(){
+  zoom = parseFloat(this.value);
+  renderCrop();
+});
+
+const viewport = document.getElementById('cropViewport');
+function dragStart(x, y){ dragging = true; dragStartX = x; dragStartY = y; startOffX = offsetX; startOffY = offsetY; }
+function dragMove(x, y){
+  if(!dragging) return;
+  offsetX = startOffX + (x - dragStartX);
+  offsetY = startOffY + (y - dragStartY);
+  renderCrop();
+}
+function dragEnd(){ dragging = false; }
+
+viewport.addEventListener('mousedown', e => dragStart(e.clientX, e.clientY));
+window.addEventListener('mousemove', e => dragMove(e.clientX, e.clientY));
+window.addEventListener('mouseup', dragEnd);
+viewport.addEventListener('touchstart', e => { const t = e.touches[0]; dragStart(t.clientX, t.clientY); }, {passive:true});
+viewport.addEventListener('touchmove', e => { const t = e.touches[0]; dragMove(t.clientX, t.clientY); }, {passive:true});
+viewport.addEventListener('touchend', dragEnd);
+
+function confirmCrop(){
+  const totalScale = baseScale * zoom;
+  const sx = natW/2 - VS/(2*totalScale) - offsetX/totalScale;
+  const sy = natH/2 - VS/(2*totalScale) - offsetY/totalScale;
+  const sSize = VS/totalScale;
+  const outSize = cropMode === 'hero' ? OUT_HERO : OUT;
+  const canvas = document.createElement('canvas');
+  canvas.width = outSize; canvas.height = outSize;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(document.getElementById('cropImg'), sx, sy, sSize, sSize, 0, 0, outSize, outSize);
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+
+  if(cropMode === 'hero'){
+    addHeroImage(dataUrl);
+  } else {
     currentImages.push(dataUrl);
+    const preview = document.getElementById('preview');
     const div = document.createElement('div');
     div.className = 'imgpreview';
     div.innerHTML = `<img src="${dataUrl}">`;
     preview.appendChild(div);
   }
-});
+
+  nextCrop();
+}
+
+function skipCrop(){ nextCrop(); }
+
+function nextCrop(){
+  cropIndex++;
+  if(cropIndex < cropQueue.length){
+    startCrop();
+  } else {
+    document.getElementById('cropOverlay').classList.remove('open');
+    document.getElementById('pimage').value = '';
+    document.getElementById('heroImage').value = '';
+  }
+}
+
+// ===== Hero slideshow management =====
+async function addHeroImage(dataUrl){
+  const ref = db.collection('settings').doc('hero');
+  try{
+    const doc = await ref.get();
+    const images = (doc.exists && doc.data().images) ? doc.data().images : [];
+    images.push(dataUrl);
+    await ref.set({ images });
+  }catch(err){
+    alert('تعذر حفظ صورة الشريط، تحققي من الاتصال');
+    console.error(err);
+  }
+}
+
+async function deleteHeroImage(idx){
+  if(!confirm('هل تريدين حذف هذه الصورة من الشريط؟')) return;
+  const ref = db.collection('settings').doc('hero');
+  try{
+    const doc = await ref.get();
+    const images = (doc.exists && doc.data().images) ? doc.data().images : [];
+    images.splice(idx, 1);
+    await ref.set({ images });
+  }catch(err){
+    console.error(err);
+  }
+}
+
+function listenHero(){
+  db.collection('settings').doc('hero').onSnapshot(doc => {
+    const images = (doc.exists && doc.data().images) ? doc.data().images : [];
+    const list = document.getElementById('heroList');
+    document.getElementById('heroPreview').innerHTML = '';
+    if(images.length === 0){
+      list.innerHTML = '<div class="empty">لا توجد صور في الشريط بعد</div>';
+      return;
+    }
+    list.innerHTML = '';
+    images.forEach((img, idx) => {
+      const div = document.createElement('div');
+      div.className = 'item';
+      div.innerHTML = `
+        <div class="thumb"><img src="${img}"></div>
+        <div class="meta"><div class="n">صورة ${idx + 1}</div></div>
+        <button class="del" onclick="deleteHeroImage(${idx})">حذف</button>
+      `;
+      list.appendChild(div);
+    });
+  }, err => console.error(err));
+}
+listenHero();
 
 async function addProduct(){
   const name = document.getElementById('pname').value.trim();
